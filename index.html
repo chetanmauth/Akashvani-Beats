@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Akashvani Beats — Playlist Player</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Teko:wght@400;500;600;700&family=Arvo:ital@0;1&family=Noto+Sans+Devanagari:wght@700&family=Noto+Sans+Tamil:wght@700&family=Noto+Sans+Telugu:wght@700&family=Noto+Sans+Bengali:wght@700&family=Noto+Sans+Kannada:wght@700&family=Noto+Sans+Malayalam:wght@700&family=Noto+Sans+Gujarati:wght@700&family=Noto+Sans+Gurmukhi:wght@700&family=Noto+Nastaliq+Urdu:wght@700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --mustard:#d9a441;
+    --terracotta:#c1502e;
+    --teal:#164e4a;
+    --cream:#f3e6c8;
+    --ink:#241408;
+    --tape-brown:#5a3822;
+    --led:#ff5a3c;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{
+    height:100%;
+    margin:0;
+    overflow:hidden;
+    background:var(--ink);
+    font-family:'Arvo', serif;
+    color:var(--cream);
+  }
+  #app{
+    height:100vh;
+    height:100dvh;
+    position:relative;
+  }
+
+  #stage{
+    position:absolute;
+    inset:0;
+    padding-bottom:175px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:flex-end;
+    overflow:hidden;
+    background:
+      radial-gradient(circle at 50% 42%, #2a1c0e 0%, var(--ink) 62%);
+  }
+
+  #rays{
+    position:absolute;
+    top:50%; left:50%;
+    width:220vmax; height:220vmax;
+    transform:translate(-50%,-50%);
+    background:repeating-conic-gradient(
+      var(--terracotta) 0deg 4deg,
+      transparent 4deg 12deg
+    );
+    opacity:0.1;
+    animation:spin 90s linear infinite;
+  }
+  @keyframes spin{ to{ transform:translate(-50%,-50%) rotate(360deg); } }
+
+  #word-layer{
+    position:absolute; inset:0;
+    overflow:hidden;
+    z-index:1;
+    pointer-events:none;
+  }
+  .float-word{
+    position:absolute;
+    font-weight:700;
+    color:var(--mustard);
+    opacity:0.16;
+    white-space:nowrap;
+    animation-name:drift;
+    animation-timing-function:ease-in-out;
+    animation-iteration-count:infinite;
+    animation-direction:alternate;
+    will-change:transform;
+  }
+  @keyframes drift{
+    from{ transform:translate(0,0) rotate(var(--rot0,0deg)); }
+    to{ transform:translate(var(--dx,40px), var(--dy,30px)) rotate(var(--rot1,0deg)); }
+  }
+
+  #grain{
+    position:absolute; inset:0;
+    background-image:radial-gradient(rgba(243,230,200,0.06) 1px, transparent 1px);
+    background-size:4px 4px;
+    pointer-events:none;
+    mix-blend-mode:overlay;
+    z-index:2;
+  }
+
+  #frame{
+    position:absolute; inset:14px;
+    border:3px solid var(--mustard);
+    border-radius:16px;
+    pointer-events:none;
+    z-index:3;
+  }
+  #frame::before{
+    content:"";
+    position:absolute; inset:6px;
+    border:1px solid var(--terracotta);
+    border-radius:10px;
+  }
+
+  .station-label{
+    position:absolute;
+    top:28px; left:50%;
+    transform:translateX(-50%);
+    font-family:'Teko', sans-serif;
+    font-weight:600;
+    letter-spacing:0.35em;
+    font-size:clamp(13px,3vw,18px);
+    color:var(--mustard);
+    text-transform:uppercase;
+    text-align:center;
+    z-index:4;
+  }
+  .station-label span{
+    display:block;
+    font-family:'Baloo 2', cursive;
+    font-weight:800;
+    letter-spacing:0.02em;
+    font-size:clamp(22px,6vw,34px);
+    color:var(--cream);
+    text-shadow:2px 2px 0 var(--terracotta);
+    margin-top:2px;
+  }
+
+  #disc-wrap{
+    position:relative;
+    z-index:3;
+    width:min(58vw, 40vh, 300px);
+    height:min(58vw, 40vh, 300px);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    margin-bottom:24px;
+  }
+  #disc{
+    width:100%; height:100%;
+    border-radius:50%;
+    background-color:#120b04;
+    background-size:cover;
+    background-position:center;
+    box-shadow:
+      0 0 0 6px var(--mustard),
+      0 0 0 9px var(--ink),
+      0 0 0 12px var(--terracotta),
+      0 18px 40px rgba(0,0,0,0.6);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    animation:spin-disc 8s linear infinite;
+    animation-play-state:paused;
+    position:relative;
+  }
+  #disc.spinning{ animation-play-state:running; }
+  @keyframes spin-disc{ to{ transform:rotate(360deg); } }
+  #disc-center{
+    width:16%; height:16%;
+    border-radius:50%;
+    background:var(--terracotta);
+    border:2px solid var(--mustard);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    position:relative;
+    z-index:2;
+    box-shadow:0 0 0 2px var(--ink);
+  }
+
+  #now-playing{
+    position:relative;
+    z-index:3;
+    text-align:center;
+    max-width:80vw;
+  }
+  #now-playing .eyebrow{
+    font-family:'Teko',sans-serif;
+    letter-spacing:0.3em;
+    font-size:12px;
+    color:var(--terracotta);
+    text-transform:uppercase;
+  }
+  #track-title{
+    font-family:'Baloo 2', cursive;
+    font-weight:700;
+    font-size:clamp(15px,4vw,20px);
+    color:var(--cream);
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    text-shadow:1px 1px 0 rgba(0,0,0,0.4);
+  }
+
+  #player-bar{
+    position:absolute;
+    bottom:16px;
+    left:50%;
+    transform:translateX(-50%);
+    width:min(94vw, 440px);
+    background:
+      linear-gradient(180deg, #6b4426 0%, var(--tape-brown) 14%, #3d2513 100%);
+    border:3px solid var(--mustard);
+    border-radius:18px;
+    padding:10px 14px calc(8px + env(safe-area-inset-bottom)) 14px;
+    z-index:6;
+    box-shadow:0 10px 30px rgba(0,0,0,0.6);
+  }
+
+  #deck-top{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:8px;
+  }
+  #led{
+    width:8px; height:8px;
+    border-radius:50%;
+    background:#4a1c12;
+    box-shadow: inset 0 0 2px #000;
+    flex-shrink:0;
+    transition:background .2s, box-shadow .2s;
+  }
+  #led.on{
+    background:var(--led);
+    box-shadow:0 0 8px 2px var(--led);
+  }
+
+  #visualizer{
+    position:relative;
+    z-index:3;
+    display:flex;
+    align-items:flex-end;
+    justify-content:center;
+    gap:3px;
+    height:26px;
+    margin-top:14px;
+  }
+  #visualizer .bar{
+    width:4px;
+    height:20%;
+    background:linear-gradient(180deg, var(--mustard), var(--terracotta));
+    border-radius:2px 2px 0 0;
+    transform-origin:bottom;
+    transition:height .12s ease;
+  }
+
+  #progress-track{
+    flex:1;
+    height:8px;
+    background:#1c1108;
+    border-radius:4px;
+    border:1px solid #000;
+    overflow:hidden;
+    position:relative;
+    pointer-events:none;
+  }
+  #progress-fill{
+    height:100%;
+    width:0%;
+    background:repeating-linear-gradient(
+      90deg,
+      var(--mustard) 0px, var(--mustard) 6px,
+      var(--terracotta) 6px, var(--terracotta) 10px
+    );
+    transition:width .25s linear;
+  }
+  #time-readout{
+    font-family:'Teko',sans-serif;
+    font-size:13px;
+    letter-spacing:0.05em;
+    color:var(--mustard);
+    min-width:70px;
+    text-align:right;
+    flex-shrink:0;
+  }
+
+  #controls{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:20px;
+  }
+  .ctrl-btn{
+    background:linear-gradient(180deg,#e8c877,var(--mustard));
+    border:2px solid #7a4a1e;
+    color:var(--ink);
+    width:46px; height:46px;
+    border-radius:11px;
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer;
+    box-shadow:0 4px 0 #7a4a1e, 0 6px 10px rgba(0,0,0,0.4);
+    transition:transform .08s, box-shadow .08s;
+  }
+  .ctrl-btn:active{
+    transform:translateY(3px);
+    box-shadow:0 1px 0 #7a4a1e, 0 2px 6px rgba(0,0,0,0.4);
+  }
+  .ctrl-btn svg{ width:19px; height:19px; }
+  #play-pause{
+    width:56px; height:56px;
+    background:linear-gradient(180deg,#e0684a,var(--terracotta));
+    border-color:#7a2a16;
+    box-shadow:0 4px 0 #7a2a16, 0 6px 12px rgba(0,0,0,0.5);
+  }
+  #play-pause:active{
+    box-shadow:0 1px 0 #7a2a16, 0 2px 6px rgba(0,0,0,0.4);
+  }
+  #play-pause svg{ width:22px; height:22px; }
+
+  .ctrl-label{
+    font-family:'Teko',sans-serif;
+    font-size:9px;
+    letter-spacing:0.15em;
+    text-transform:uppercase;
+    color:var(--cream);
+    text-align:center;
+    margin-top:3px;
+    opacity:0.7;
+  }
+  .btn-wrap{ display:flex; flex-direction:column; align-items:center; }
+
+  #yt-player{
+    position:fixed;
+    top:0; left:0;
+    width:2px; height:2px;
+    opacity:0.01;
+    pointer-events:none;
+    overflow:hidden;
+  }
+
+  #start-overlay{
+    position:absolute; inset:0;
+    background:rgba(18,11,4,0.92);
+    z-index:20;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    flex-direction:column;
+    gap:18px;
+    text-align:center;
+    padding:20px;
+  }
+  #start-overlay h1{
+    font-family:'Baloo 2',cursive;
+    font-size:clamp(24px,7vw,36px);
+    color:var(--mustard);
+    text-shadow:2px 2px 0 var(--terracotta);
+    margin:0;
+  }
+  #start-overlay p{
+    font-family:'Teko',sans-serif;
+    font-size:16px;
+    letter-spacing:0.1em;
+    color:var(--cream);
+    margin:0;
+    opacity:0.8;
+  }
+  #start-btn{
+    font-family:'Baloo 2',cursive;
+    font-weight:700;
+    font-size:18px;
+    background:var(--terracotta);
+    color:var(--cream);
+    border:3px solid var(--mustard);
+    border-radius:50px;
+    padding:14px 36px;
+    cursor:pointer;
+    box-shadow:0 4px 0 #7a2a16;
+  }
+  #start-btn:active{ transform:translateY(3px); box-shadow:none; }
+  .hidden{ display:none !important; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <div id="rays"></div>
+    <div id="word-layer"></div>
+    <div id="grain"></div>
+    <div id="frame"></div>
+    <div class="station-label">All India Frequency<span>Akashvani Beats</span></div>
+    <div id="disc-wrap">
+      <div id="disc">
+        <div id="disc-center"></div>
+      </div>
+    </div>
+    <div id="now-playing">
+      <div class="eyebrow">Now Playing</div>
+      <div id="track-title">Tuning in&hellip;</div>
+    </div>
+    <div id="visualizer"></div>
+  </div>
+
+  <div id="player-bar">
+    <div id="deck-top">
+      <div id="led"></div>
+      <div id="progress-track"><div id="progress-fill"></div></div>
+      <div id="time-readout">00:00 / 00:00</div>
+    </div>
+    <div id="controls">
+      <div class="btn-wrap">
+        <button class="ctrl-btn" id="prev-btn" aria-label="Previous">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+        </button>
+        <div class="ctrl-label">Peechhe</div>
+      </div>
+      <div class="btn-wrap">
+        <button class="ctrl-btn" id="play-pause" aria-label="Play or Pause">
+          <svg id="play-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+          <svg id="pause-icon" viewBox="0 0 24 24" fill="currentColor" class="hidden"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+        </button>
+        <div class="ctrl-label">Bajao</div>
+      </div>
+      <div class="btn-wrap">
+        <button class="ctrl-btn" id="next-btn" aria-label="Next">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM6 6v12l8.5-6z"/></svg>
+        </button>
+        <div class="ctrl-label">Aage</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="yt-player"></div>
+
+  <div id="start-overlay">
+    <h1>Akashvani Beats</h1>
+    <p>Aapka apna playlist, hamesha chalu</p>
+    <button id="start-btn">▶ Tune In</button>
+  </div>
+</div>
+
+<script>
+  const PLAYLIST_ID = "PLMRKdK25AuPVjHl9Kdb-gkBy0Cm7Zi2xo";
+
+  let player;
+  let isPlaying = false;
+  let progressInterval;
+  let vizInterval;
+
+  const WORDS = [
+    { text:"संगीत", font:"'Noto Sans Devanagari', sans-serif" },
+    { text:"गीत", font:"'Noto Sans Devanagari', sans-serif" },
+    { text:"இசை", font:"'Noto Sans Tamil', sans-serif" },
+    { text:"பாடல்", font:"'Noto Sans Tamil', sans-serif" },
+    { text:"సంగీతం", font:"'Noto Sans Telugu', sans-serif" },
+    { text:"పాట", font:"'Noto Sans Telugu', sans-serif" },
+    { text:"গান", font:"'Noto Sans Bengali', sans-serif" },
+    { text:"সংগীত", font:"'Noto Sans Bengali', sans-serif" },
+    { text:"ಸಂಗೀತ", font:"'Noto Sans Kannada', sans-serif" },
+    { text:"ಹಾಡು", font:"'Noto Sans Kannada', sans-serif" },
+    { text:"സംഗീതം", font:"'Noto Sans Malayalam', sans-serif" },
+    { text:"સંગીત", font:"'Noto Sans Gujarati', sans-serif" },
+    { text:"ਸੰਗੀਤ", font:"'Noto Sans Gurmukhi', sans-serif" },
+    { text:"ਗੀਤ", font:"'Noto Sans Gurmukhi', sans-serif" },
+    { text:"موسیقی", font:"'Noto Nastaliq Urdu', serif" },
+    { text:"RADIO", font:"'Teko', sans-serif" },
+    { text:"TUNE IN", font:"'Teko', sans-serif" },
+    { text:"LIVE", font:"'Teko', sans-serif" }
+  ];
+
+  function buildFloatingWords() {
+    const layer = document.getElementById('word-layer');
+    const count = 16;
+    for (let i = 0; i < count; i++) {
+      const w = WORDS[Math.floor(Math.random() * WORDS.length)];
+      const el = document.createElement('div');
+      el.className = 'float-word';
+      el.textContent = w.text;
+      el.style.fontFamily = w.font;
+      el.style.left = (Math.random() * 90) + '%';
+      el.style.top = (Math.random() * 90) + '%';
+      const size = 18 + Math.random() * 26;
+      el.style.fontSize = size + 'px';
+      const dx = (Math.random() * 120 - 60).toFixed(0) + 'px';
+      const dy = (Math.random() * 120 - 60).toFixed(0) + 'px';
+      const rot0 = (Math.random() * 10 - 5).toFixed(1) + 'deg';
+      const rot1 = (Math.random() * 10 - 5).toFixed(1) + 'deg';
+      el.style.setProperty('--dx', dx);
+      el.style.setProperty('--dy', dy);
+      el.style.setProperty('--rot0', rot0);
+      el.style.setProperty('--rot1', rot1);
+      const dur = 14 + Math.random() * 18;
+      el.style.animationDuration = dur + 's';
+      el.style.animationDelay = (-Math.random() * dur) + 's';
+      layer.appendChild(el);
+    }
+  }
+  buildFloatingWords();
+
+  const VIZ_BARS = 14;
+  function buildVisualizer() {
+    const viz = document.getElementById('visualizer');
+    for (let i = 0; i < VIZ_BARS; i++) {
+      const bar = document.createElement('div');
+      bar.className = 'bar';
+      viz.appendChild(bar);
+    }
+  }
+  buildVisualizer();
+
+  function startVisualizer() {
+    stopVisualizer();
+    const bars = document.querySelectorAll('#visualizer .bar');
+    vizInterval = setInterval(() => {
+      bars.forEach(b => {
+        b.style.height = (15 + Math.random() * 85) + '%';
+      });
+    }, 160);
+  }
+  function stopVisualizer() {
+    clearInterval(vizInterval);
+    document.querySelectorAll('#visualizer .bar').forEach(b => {
+      b.style.height = '15%';
+    });
+  }
+
+  const tag = document.createElement('script');
+  tag.src = "https://www.youtube.com/iframe_api";
+  document.body.appendChild(tag);
+
+  function onYouTubeIframeAPIReady() {
+    player = new YT.Player('yt-player', {
+      height: '2',
+      width: '2',
+      playerVars: {
+        listType: 'playlist',
+        list: PLAYLIST_ID,
+        autoplay: 0,
+        controls: 0,
+        disablekb: 1,
+        modestbranding: 1,
+        rel: 0
+      },
+      events: {
+        onReady: onPlayerReady,
+        onStateChange: onPlayerStateChange,
+        onError: onPlayerError
+      }
+    });
+  }
+  window.onYouTubeIframeAPIReady = onYouTubeIframeAPIReady;
+
+  function onPlayerReady() {
+    document.getElementById('track-title').textContent = 'Ready — tap Tune In';
+    try {
+      player.cuePlaylist({ listType: 'playlist', list: PLAYLIST_ID, index: 0 });
+    } catch (e) {
+      console.error('cuePlaylist failed', e);
+    }
+  }
+
+  let errorRetryCount = 0;
+  function onPlayerError(e) {
+    console.error('YT Player error', e.data);
+    // Errors 150/101 (embed restricted) and transient glitches right after
+    // next/previous often resolve by simply re-issuing the skip. Retry a
+    // couple of times before giving up and showing an error.
+    if (errorRetryCount < 3) {
+      errorRetryCount++;
+      setTimeout(() => {
+        try { player.nextVideo(); } catch (err) {}
+      }, 300);
+    } else {
+      document.getElementById('track-title').textContent = 'Playback error (code ' + e.data + ')';
+      errorRetryCount = 0;
+    }
+  }
+
+  function formatTime(sec) {
+    sec = Math.floor(sec || 0);
+    const m = Math.floor(sec / 60).toString().padStart(2, '0');
+    const s = (sec % 60).toString().padStart(2, '0');
+    return m + ':' + s;
+  }
+
+  function updateNowPlaying() {
+    try {
+      const data = player.getVideoData();
+      if (data && data.title) {
+        document.getElementById('track-title').textContent = data.title;
+      }
+      if (data && data.video_id) {
+        const thumbUrl = 'https://i.ytimg.com/vi/' + data.video_id + '/hqdefault.jpg';
+        const disc = document.getElementById('disc');
+        const img = new Image();
+        img.onload = () => {
+          disc.style.backgroundImage = 'url("' + thumbUrl + '")';
+        };
+        img.src = thumbUrl;
+      }
+    } catch (e) {}
+  }
+
+  function onPlayerStateChange(e) {
+    const disc = document.getElementById('disc');
+    const led = document.getElementById('led');
+    const playIcon = document.getElementById('play-icon');
+    const pauseIcon = document.getElementById('pause-icon');
+
+    if (e.data === YT.PlayerState.PLAYING) {
+      errorRetryCount = 0;
+      isPlaying = true;
+      disc.classList.add('spinning');
+      led.classList.add('on');
+      playIcon.classList.add('hidden');
+      pauseIcon.classList.remove('hidden');
+      updateNowPlaying();
+      startProgressLoop();
+      startVisualizer();
+    } else if (e.data === YT.PlayerState.PAUSED) {
+      isPlaying = false;
+      disc.classList.remove('spinning');
+      led.classList.remove('on');
+      playIcon.classList.remove('hidden');
+      pauseIcon.classList.add('hidden');
+      stopProgressLoop();
+      stopVisualizer();
+    } else if (e.data === YT.PlayerState.CUED || e.data === YT.PlayerState.ENDED) {
+      updateNowPlaying();
+    }
+  }
+
+  function startProgressLoop() {
+    stopProgressLoop();
+    progressInterval = setInterval(() => {
+      try {
+        const cur = player.getCurrentTime();
+        const dur = player.getDuration();
+        const pct = dur ? (cur / dur) * 100 : 0;
+        document.getElementById('progress-fill').style.width = pct + '%';
+        document.getElementById('time-readout').textContent =
+          formatTime(cur) + ' / ' + formatTime(dur);
+      } catch (e) {}
+    }, 500);
+  }
+  function stopProgressLoop() {
+    clearInterval(progressInterval);
+  }
+
+  document.getElementById('play-pause').addEventListener('click', () => {
+    if (!player) return;
+    if (isPlaying) {
+      player.pauseVideo();
+    } else {
+      player.playVideo();
+    }
+  });
+  document.getElementById('next-btn').addEventListener('click', () => {
+    if (player) player.nextVideo();
+  });
+  document.getElementById('prev-btn').addEventListener('click', () => {
+    if (player) player.previousVideo();
+  });
+
+  document.getElementById('start-btn').addEventListener('click', () => {
+    document.getElementById('start-overlay').classList.add('hidden');
+    if (player && player.playVideo) {
+      player.playVideo();
+    } else {
+      const waitForPlayer = setInterval(() => {
+        if (player && player.playVideo) {
+          clearInterval(waitForPlayer);
+          player.playVideo();
+        }
+      }, 200);
+    }
+  });
+</script>
+</body>
+</html>
