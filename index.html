@@ -311,6 +311,17 @@
   }
   #play-pause svg{ width:22px; height:22px; }
 
+  #shuffle-btn.active{
+    background:linear-gradient(180deg,#3f7a70,var(--teal));
+    border-color:#0d2f2b;
+    color:var(--cream);
+  }
+  #shuffle-btn.active + .ctrl-label,
+  .btn-wrap:has(#shuffle-btn.active) .ctrl-label{
+    opacity:1;
+    color:var(--mustard);
+  }
+
   .ctrl-label{
     font-family:'Teko',sans-serif;
     font-size:9px;
@@ -421,6 +432,12 @@
         </button>
         <div class="ctrl-label">Aage</div>
       </div>
+      <div class="btn-wrap">
+        <button class="ctrl-btn" id="shuffle-btn" aria-label="Shuffle">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M10.59 9.17L5.41 4 4 5.41l5.17 5.17zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04z"/></svg>
+        </button>
+        <div class="ctrl-label" id="shuffle-label">Fer-Badal</div>
+      </div>
     </div>
   </div>
 
@@ -434,10 +451,11 @@
 </div>
 
 <script>
-  const PLAYLIST_ID = "PLMRKdK25AuPVjHl9Kdb-gkBy0Cm7Zi2xo";
+  const PLAYLIST_ID = "PLdlaVKSbV1t4";
 
   let player;
   let isPlaying = false;
+  let isShuffled = false;
   let progressInterval;
   let vizInterval;
 
@@ -544,6 +562,7 @@
   }
   window.onYouTubeIframeAPIReady = onYouTubeIframeAPIReady;
 
+  let hasAutoShuffled = false;
   function onPlayerReady() {
     document.getElementById('track-title').textContent = 'Ready — tap Tune In';
     try {
@@ -621,7 +640,33 @@
       stopVisualizer();
     } else if (e.data === YT.PlayerState.CUED || e.data === YT.PlayerState.ENDED) {
       updateNowPlaying();
+      if (e.data === YT.PlayerState.CUED && !hasAutoShuffled) {
+        hasAutoShuffled = true;
+        try {
+          const ids = player.getPlaylist();
+          if (ids && ids.length > 1) {
+            const shuffled = shuffleArray(ids);
+            player.cuePlaylist({ playlist: shuffled, index: 0 });
+            isShuffled = true;
+            const btn = document.getElementById('shuffle-btn');
+            const label = document.getElementById('shuffle-label');
+            btn.classList.add('active');
+            label.textContent = 'Shuffle On';
+          }
+        } catch (err) {
+          console.error('Auto-shuffle failed', err);
+        }
+      }
     }
+  }
+
+  function shuffleArray(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
   }
 
   function startProgressLoop() {
@@ -654,6 +699,35 @@
   });
   document.getElementById('prev-btn').addEventListener('click', () => {
     if (player) player.previousVideo();
+  });
+
+  document.getElementById('shuffle-btn').addEventListener('click', () => {
+    if (!player) return;
+    const btn = document.getElementById('shuffle-btn');
+    const label = document.getElementById('shuffle-label');
+
+    try {
+      if (!isShuffled) {
+        // Turning shuffle ON: grab current playlist video IDs, shuffle them,
+        // and load the shuffled order (keeping playback going).
+        const ids = player.getPlaylist();
+        if (ids && ids.length > 1) {
+          const shuffled = shuffleArray(ids);
+          player.loadPlaylist({ playlist: shuffled, index: 0 });
+          isShuffled = true;
+          btn.classList.add('active');
+          label.textContent = 'Shuffle On';
+        }
+      } else {
+        // Turning shuffle OFF: reload the original playlist by ID.
+        player.loadPlaylist({ listType: 'playlist', list: PLAYLIST_ID, index: 0 });
+        isShuffled = false;
+        btn.classList.remove('active');
+        label.textContent = 'Fer-Badal';
+      }
+    } catch (err) {
+      console.error('Shuffle toggle failed', err);
+    }
   });
 
   document.getElementById('start-btn').addEventListener('click', () => {
